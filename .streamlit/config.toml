@@ -1,0 +1,12 @@
+# Configuracion de Streamlit para este proyecto
+# (se lee al ejecutar "streamlit run" desde la raiz del proyecto)
+
+[server]
+# false = al arrancar, abre el dashboard en el navegador automaticamente
+headless = false
+# Puerto fijo: el dashboard siempre queda en http://localhost:8501
+port = 8501
+
+[browser]
+# No enviar estadisticas de uso a Streamlit
+gatherUsageStats = false
