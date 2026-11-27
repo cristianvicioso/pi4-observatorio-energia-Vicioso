@@ -1,86 +1,145 @@
 """
-Extractor de la API publica de XM (servapibi.xm.com.co).
-
-Metricas que se descargan (capa bronce, tal cual llegan):
-  - PrecBolsNaci  precio de bolsa nacional   horaria, entidad Sistema   (COP/kWh)
-  - DemaCome      demanda comercial          horaria, entidad Sistema   (kWh)
-  - Gene          generacion real            horaria, entidad Recurso   (kWh)
-  - VoluUtilDiarEner  volumen util diario    diaria,  entidad Embalse   (kWh)
-  - AporEner      aportes hidricos en energia diaria, entidad Rio       (kWh)
-  - ListadoRecursos  catalogo de plantas     lista
-
-Las metricas horarias llegan "anchas": una fila por fecha y entidad con 24
-columnas Hour01 ... Hour24. Asi se guardan en bronce; la capa plata las pasa
-a una fila por hora (src/silver/xm.py).
-
-La API solo acepta rangos de hasta 31 dias por consulta, por eso se pide en
-ventanas de 30 dias (src/utils/dates.py).
+Fuente 1 - API REST de XM (operador del mercado electrico colombiano).
+  - Metodo POST con un cuerpo JSON
+  - Maximo 30 dias por consulta  ->  pedimos por VENTANAS
+  - No requiere usuario ni clave
+Documentacion: https://github.com/EquipoAnaliticaXM/API_XM
 """
-import time
-
+# pandas: para armar la tabla con las filas descargadas
 import pandas as pd
-import requests
 
-from src.utils.dates import generar_ventanas_fechas
+# config: las metricas, las fechas y la URL (src/config.py)
+from src import config
+# Las utilidades comunes: guardar en bronce, pedir JSON con reintentos, mensajes,
+# partir el rango en ventanas y no repetir descargas
+from src.utils import guardar_bronce, http_json, log, ventanas, ya_existe
 
-URL_BASE = "https://servapibi.xm.com.co"
 
+def aplanar(respuesta: dict, periodo: str) -> list:
+    """Convierte el JSON anidado de XM en filas planas, SIN cambiar los valores."""
+    filas = []
+    # Items: un elemento por dia
+    for item in respuesta.get("Items", []):
+        if periodo == "hourly":
+            # Por hora: los valores vienen en "Values" (Hour01 ... Hour24)
+            for entidad in item["HourlyEntities"]:
+                # ** = copia todas las columnas de Values en la fila
+                filas.append({"Date": item["Date"], "Id": entidad["Id"], **entidad["Values"]})
+        elif periodo == "lists":
+            # Las listas traen los atributos en "Values": una fila por elemento
+            for entidad in item["ListEntities"]:
+                filas.append({"Date": item["Date"], "Id": entidad["Id"], **entidad["Values"]})
+        else:
+            # Por dia: un solo valor, en "Value"
+            for entidad in item["DailyEntities"]:
+                filas.append({"Date": item["Date"], "Id": entidad["Id"], "Value": entidad["Value"]})
+    return filas
+
+
+def extraer_metrica(metrica: str, entidad: str, periodo: str, nombre: str, desde, forzar: bool) -> None:
+    """Descarga una metrica de XM desde la fecha 'desde' hasta FECHA_FIN, por ventanas de 30 dias."""
+    # Si el archivo ya esta en bronce (y no se pidio --forzar), no se descarga otra vez
+    if ya_existe(nombre, forzar):
+        return
+    # La URL segun el periodo: .../hourly o .../daily
+    url = config.XM_URL.format(periodo=periodo)
+    filas = []
+    # desde = la fecha de inicio de ESTA metrica (FECHA_INICIO, FECHA_PRECIO o FECHA_HISTORIA)
+    for inicio, fin in ventanas(desde, config.FECHA_FIN, config.XM_MAX_DIAS):
+        # El cuerpo de la peticion: que metrica, de que entidad y entre que fechas
+        cuerpo = {"MetricId": metrica, "Entity": entidad,
+                  "StartDate": str(inicio), "EndDate": str(fin), "Filter": []}
+        # POST con reintentos: si XM no responde, espera y vuelve a intentar
+        respuesta = http_json("POST", url, json=cuerpo)
+        # Las filas de esta ventana se agregan a la lista total
+        nuevas = aplanar(respuesta, periodo)
+        filas.extend(nuevas)
+        log(f"   {metrica} {inicio} a {fin}: {len(nuevas)} filas")
+    # Se guarda TAL CUAL llego, con las columnas de linaje
+    guardar_bronce(pd.DataFrame(filas), nombre, fuente="XM", origen=f"{url} MetricId={metrica}")
+
+
+def extraer_lista(metrica: str, entidad: str, nombre: str, forzar: bool) -> None:
+    """Una lista de XM (por ejemplo, las plantas): una sola consulta, sin ventanas."""
+    if ya_existe(nombre, forzar):
+        return
+    # La URL de las listas: https://servapibi.xm.com.co/lists
+    url = config.XM_URL.format(periodo="lists")
+    # Las listas no dependen del rango: se pide un solo dia, el ultimo
+    cuerpo = {"MetricId": metrica, "Entity": entidad,
+              "StartDate": str(config.FECHA_FIN), "EndDate": str(config.FECHA_FIN), "Filter": []}
+    filas = aplanar(http_json("POST", url, json=cuerpo), "lists")
+    log(f"   {metrica}: {len(filas)} filas")
+    guardar_bronce(pd.DataFrame(filas), nombre, fuente="XM", origen=f"{url} MetricId={metrica}")
+
+
+def extraer(forzar: bool = False) -> None:
+    """Descarga todas las metricas y listas de XM que estan en config.py."""
+    log("XM - API REST del mercado electrico")
+    # Cada metrica trae su propia fecha de inicio (desde)
+    for metrica, entidad, periodo, nombre, desde in config.XM_METRICAS:
+        extraer_metrica(metrica, entidad, periodo, nombre, desde, forzar)
+    # Y las listas (las plantas con su tipo)
+    for metrica, entidad, nombre in config.XM_LISTAS:
+        extraer_lista(metrica, entidad, nombre, forzar)
+
+
+# ---------------------------------------------------------------------------
+# Funciones que usa src/pipeline.py (y de las que dependen src/silver/xm.py y
+# dbt). Conservan las metricas, el rango y las columnas de siempre:
+#   horaria -> una fila por (Date, code) con Hour01..Hour24
+#   diaria  -> una fila por (Date, Name/Id...) con Value, todo como texto
+# ---------------------------------------------------------------------------
 # Periodo del observatorio: el mismo de las ventas de EnerAndes
-FECHA_INI = "2023-01-01"
-FECHA_FIN = "2026-09-30"
-
-
-def _post(endpoint: str, payload: dict, intentos: int = 3) -> dict:
-    """POST a la API con reintentos (la API a veces responde lento o con 5xx)."""
-    for intento in range(1, intentos + 1):
-        try:
-            res = requests.post(f"{URL_BASE}/{endpoint}", json=payload, timeout=120)
-            res.raise_for_status()
-            return res.json()
-        except (requests.RequestException, ValueError) as error:
-            if intento == intentos:
-                raise RuntimeError(f"XM no respondio para {payload}: {error}") from error
-            time.sleep(5 * intento)
-    return {}
+PIPELINE_FECHA_INI = "2023-01-01"
+PIPELINE_FECHA_FIN = "2026-09-30"
+URL_BASE = "https://servapibi.xm.com.co"
 
 
 def extraer_xm_horario(metrica: str, entidad: str,
-                       fecha_ini: str = FECHA_INI, fecha_fin: str = FECHA_FIN) -> pd.DataFrame:
+                       fecha_ini: str = PIPELINE_FECHA_INI, fecha_fin: str = PIPELINE_FECHA_FIN) -> pd.DataFrame:
     """Metrica horaria: una fila por (Date, codigo) con las columnas Hour01..Hour24."""
     filas = []
-    for ini, fin in generar_ventanas_fechas(fecha_ini, fecha_fin, dias_ventana=30):
-        datos = _post("hourly", {"MetricId": metrica, "StartDate": ini,
-                                 "EndDate": fin, "Entity": entidad})
+    for ini, fin in ventanas(fecha_ini, fecha_fin, config.XM_MAX_DIAS):
+        datos = http_json("POST", f"{URL_BASE}/hourly",
+                          json={"MetricId": metrica, "StartDate": str(ini),
+                                "EndDate": str(fin), "Entity": entidad})
         for item in datos.get("Items", []):
             for entidad_h in item.get("HourlyEntities", []):
                 # Values trae code y Hour01..Hour24 (todo como texto)
                 filas.append({"Date": item["Date"], **entidad_h["Values"]})
-        print(f"   {metrica} {ini} a {fin}: {len(filas):,} filas acumuladas")
+        log(f"   {metrica} {ini} a {fin}: {len(filas):,} filas acumuladas")
     return pd.DataFrame(filas)
 
 
 def extraer_xm_diario(metrica: str, entidad: str,
-                      fecha_ini: str = FECHA_INI, fecha_fin: str = FECHA_FIN) -> pd.DataFrame:
+                      fecha_ini: str = PIPELINE_FECHA_INI, fecha_fin: str = PIPELINE_FECHA_FIN) -> pd.DataFrame:
     """Metrica diaria: una fila por (Date, Name) con su Value."""
     filas = []
-    for ini, fin in generar_ventanas_fechas(fecha_ini, fecha_fin, dias_ventana=30):
-        datos = _post("daily", {"MetricId": metrica, "StartDate": ini,
-                                "EndDate": fin, "Entity": entidad})
+    for ini, fin in ventanas(fecha_ini, fecha_fin, config.XM_MAX_DIAS):
+        datos = http_json("POST", f"{URL_BASE}/daily",
+                          json={"MetricId": metrica, "StartDate": str(ini),
+                                "EndDate": str(fin), "Entity": entidad})
         for item in datos.get("Items", []):
             for entidad_d in item.get("DailyEntities", []):
                 filas.append({"Date": item["Date"], **entidad_d})
-    print(f"   {metrica}: {len(filas):,} filas")
+    log(f"   {metrica}: {len(filas):,} filas")
     # Value llega como numero en el JSON; se guarda como texto para que bronce
     # conserve el dato tal cual (la conversion a numero es tarea de plata)
-    df = pd.DataFrame(filas)
-    return df.astype(str)
+    return pd.DataFrame(filas).astype(str)
 
 
 def extraer_xm_listado_recursos() -> pd.DataFrame:
     """Catalogo de recursos de generacion (ListadoRecursos)."""
-    datos = _post("lists", {"MetricId": "ListadoRecursos", "Entity": "Sistema"})
+    datos = http_json("POST", f"{URL_BASE}/lists",
+                      json={"MetricId": "ListadoRecursos", "Entity": "Sistema"})
     filas = [entidad["Values"]
              for item in datos.get("Items", [])
              for entidad in item.get("ListEntities", [])]
-    print(f"   ListadoRecursos: {len(filas):,} recursos")
+    log(f"   ListadoRecursos: {len(filas):,} recursos")
     return pd.DataFrame(filas)
+
+
+# Si se ejecuta este archivo solo (python -m src.extract.xm), descarga XM
+if __name__ == "__main__":
+    extraer()

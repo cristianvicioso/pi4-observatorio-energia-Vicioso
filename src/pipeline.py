@@ -78,4 +78,10 @@ def ejecutar_pipeline(fuentes: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
-    ejecutar_pipeline(sys.argv[1:] or None)
+    # --forzar se acepta por compatibilidad: este pipeline SIEMPRE descarga de
+    # nuevo y sobrescribe bronce, asi que no cambia nada. Lo demas son fuentes.
+    argumentos = [a for a in sys.argv[1:] if a != "--forzar"]
+    desconocidas = [a for a in argumentos if a not in FUENTES]
+    if desconocidas:
+        sys.exit(f"Fuente(s) desconocida(s): {desconocidas}. Opciones: {list(FUENTES)}")
+    ejecutar_pipeline(argumentos or None)
