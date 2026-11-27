@@ -34,3 +34,21 @@ sources:
         description: "Temperatura diaria (media, minima, maxima) por estacion del IDEAM en Antioquia."
       - name: ideam_estaciones
         description: "Estaciones del IDEAM en Antioquia con su municipio."
+ # Otra fuente: la capa BRONCE, para los datos de XM y de NOAA.
+  # Llegan como texto y en formato ancho (Hour01 ... Hour24): los modelos
+  # stg_ los pasan a numeros y a una fila por fecha (u hora).
+  - name: bronce
+    meta:
+      # -> data/bronze/xm_precio_bolsa.parquet, data/bronze/noaa_oni.parquet...
+      external_location: "data/bronze/{name}.parquet"
+    tables:
+      - name: xm_precio_bolsa      # precio de bolsa, por hora
+      - name: xm_demanda           # demanda real, por hora
+      - name: xm_embalses          # volumen util de los embalses, por dia (fraccion de 0 a 1)
+      - name: xm_precio_bolsa_diario  # precio de bolsa del dia, ponderado (COP/kWh)
+      - name: xm_precio_contrato   # precio promedio de los contratos, por dia (COP/kWh)
+      - name: xm_aportes           # agua que llega a los embalses, por dia (kWh)
+      - name: xm_aportes_media     # lo que llega en promedio historico, por dia (kWh)
+      - name: xm_generacion        # generacion de cada planta, por hora (kWh)
+      - name: xm_recursos          # las plantas con su tipo (HIDRAULICA, TERMICA...)
+      - name: noaa_oni             # el indice ONI de El Nino, por trimestre movil

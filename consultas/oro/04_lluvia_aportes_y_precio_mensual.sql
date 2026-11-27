@@ -23,9 +23,9 @@ hidrologia as (
 ),
 
 precio as (
-    select f.periodo, f.fase_enso, avg(m.precio_bolsa_cop_kwh) as precio_bolsa_cop_kwh
+    select f.periodo, f.fase_enso, avg(m.precio_cop_kwh) as precio_bolsa_cop_kwh
     from main.fact_mercado_horario as m
-    join main.dim_fecha as f on f.fecha_id = m.fecha_id
+    join main.dim_fecha as f on f.fecha = m.fecha
     group by f.periodo, f.fase_enso
 )
 
