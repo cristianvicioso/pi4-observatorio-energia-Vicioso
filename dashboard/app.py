@@ -4,7 +4,8 @@ Dashboard del Observatorio Energia y Clima, con Streamlit.
 Responde las 6 preguntas de negocio del reto con las tablas de la capa oro.
 Se ejecuta desde la raiz del proyecto con:
     streamlit run dashboard/app.py
-y se abre en el navegador: http://localhost:8501
+y se abre en el navegador: http://localhost:8502
+(el puerto se define en .streamlit/config.toml)
 """
 # streamlit: convierte este programa de Python en una pagina web
 import streamlit as st
