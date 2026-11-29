@@ -1,12 +1,8 @@
-# Configuracion de Streamlit para este proyecto
-# (se lee al ejecutar "streamlit run" desde la raiz del proyecto)
-
-[server]
-# false = al arrancar, abre el dashboard en el navegador automaticamente
-headless = false
-# Puerto fijo: el dashboard siempre queda en http://localhost:8502
-# (no se usa el 8501 porque lo ocupa el contenedor de Docker del dashboard)
-port = 8502
+# Configuracion de Streamlit para este proyecto (local y Streamlit Community Cloud).
+# No se fija el puerto aqui: Streamlit Community Cloud necesita el 8501 por defecto.
+# En el computador del autor el 8501 lo ocupa Docker, asi que el puerto 8502 y la
+# apertura automatica del navegador estan en la configuracion del usuario:
+#   %USERPROFILE%\.streamlit\config.toml   ->   [server] port = 8502, headless = false
 
 [browser]
 # No enviar estadisticas de uso a Streamlit
