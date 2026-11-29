@@ -106,7 +106,7 @@ python -m src.pipeline          # 1. capa bronce: descarga las fuentes (unos 40 
 python -m src.transformar       # 2. capas plata y oro: limpia todo, valida con pandera y ejecuta dbt build
 python -m pytest                # 3. las 28 pruebas de pytest
 python -m src.exportar_oro      # 4. exporta la capa oro a data/gold/*.parquet
-streamlit run dashboard/app.py  # 5. prende el dashboard: se abre solo en http://localhost:8502
+streamlit run dashboard/app.py  # 5. prende el dashboard: se abre solo en http://localhost:8501
 python -m src.consultar         # (opcional) ejecuta las consultas de consultas/oro/
 ```
 
@@ -114,8 +114,10 @@ Para no esperar la descarga, se puede bajar la capa oro ya construida: en la pes
 del repositorio se abre la última ejecución en verde, se descarga el artefacto `capa-oro` y se
 descomprime en `data/gold/`. Con eso basta para ejecutar el dashboard (paso 5).
 
-El puerto del dashboard está en [`.streamlit/config.toml`](.streamlit/config.toml) (8502, porque
-el 8501 lo usa el contenedor de Docker).
+El dashboard usa el puerto por defecto de Streamlit (8501), que es el que necesita Streamlit
+Community Cloud. Si el 8501 está ocupado (en el equipo del autor lo usa un contenedor de Docker),
+se cambia solo para ese usuario en `%USERPROFILE%\.streamlit\config.toml` con `[server] port = 8502`,
+o al ejecutar: `streamlit run dashboard/app.py --server.port 8502`.
 
 `python -m src.transformar` hace, en orden:
 
@@ -419,7 +421,7 @@ Hecho en **Streamlit** sobre la capa oro: [`dashboard/app.py`](dashboard/app.py)
 [`dashboard/datos.py`](dashboard/datos.py) (los cálculos, probados con pytest).
 
 ```bash
-streamlit run dashboard/app.py      # se abre solo en http://localhost:8502
+streamlit run dashboard/app.py      # se abre solo en http://localhost:8501
 ```
 
 **Dashboard publicado (Streamlit Community Cloud):** https://observatorio-enerandes-cv.streamlit.app
