@@ -26,6 +26,16 @@ def bronce_xm() -> None:
     guardar_bronze_y_sample(extraer_xm_diario("VoluUtilDiarEner", "Embalse"), "xm_embalses")
     guardar_bronze_y_sample(extraer_xm_diario("AporEner", "Rio"), "xm_aportes")
     guardar_bronze_y_sample(extraer_xm_listado_recursos(), "xm_listado_recursos")
+    # Totales del SISTEMA, uno por dia, para el dashboard (fact_mercado_mensual en dbt).
+    # Van en archivos aparte para no pisar xm_embalses y xm_aportes (por embalse y por
+    # rio), que usa la capa plata. Los embalses desde 2015: para comparar 2026 con El Nino 2015-2016
+    print("-> XM: totales diarios del sistema (embalses %, aportes, precios de bolsa y de contrato)")
+    guardar_bronze_y_sample(extraer_xm_diario("PorcVoluUtilDiar", "Sistema", fecha_ini="2015-01-01"),
+                            "xm_embalses_sistema")
+    guardar_bronze_y_sample(extraer_xm_diario("AporEner", "Sistema"), "xm_aportes_sistema")
+    guardar_bronze_y_sample(extraer_xm_diario("AporEnerMediHist", "Sistema"), "xm_aportes_media")
+    guardar_bronze_y_sample(extraer_xm_diario("PPPrecBolsNaci", "Sistema"), "xm_precio_bolsa_diario")
+    guardar_bronze_y_sample(extraer_xm_diario("PrecPromCont", "Sistema"), "xm_precio_contrato")
 
 
 def bronce_ideam() -> None:
@@ -78,4 +88,10 @@ def ejecutar_pipeline(fuentes: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
-    ejecutar_pipeline(sys.argv[1:] or None)
+    # --forzar se acepta por compatibilidad: este pipeline SIEMPRE descarga de
+    # nuevo y sobrescribe bronce, asi que no cambia nada. Lo demas son fuentes.
+    argumentos = [a for a in sys.argv[1:] if a != "--forzar"]
+    desconocidas = [a for a in argumentos if a not in FUENTES]
+    if desconocidas:
+        sys.exit(f"Fuente(s) desconocida(s): {desconocidas}. Opciones: {list(FUENTES)}")
+    ejecutar_pipeline(argumentos or None)

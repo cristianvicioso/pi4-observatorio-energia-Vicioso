@@ -1,16 +1,32 @@
 # Observatorio de Energía y Clima - EnerAndes
 
+[![pipeline-observatorio](https://github.com/cristianvicioso/pi4-observatorio-energia-Vicioso/actions/workflows/pipeline.yml/badge.svg)](https://github.com/cristianvicioso/pi4-observatorio-energia-Vicioso/actions/workflows/pipeline.yml)
+
 Pipeline de datos en Python, pandera y dbt que integra las ventas de EnerAndes con el mercado
-eléctrico (XM), el clima (IDEAM), el fenómeno de El Niño/La Niña (NOAA) y la TRM.
-Está organizado en tres capas:
+eléctrico (XM), el clima (IDEAM), el fenómeno de El Niño/La Niña (NOAA) y la TRM. Corre solo
+todos los días en GitHub Actions y alimenta un dashboard en Streamlit.
+
+**Entregables de la Evidencia 3:** [informe final (PDF)](docs/informe_final.pdf) ·
+[dashboard](dashboard/app.py) · [workflow](.github/workflows/pipeline.yml) ·
+[bitácora](docs/bitacoras/vicioso_cristian.md)
+
+## Objetivo
+
+Responder a la gerencia de EnerAndes la pregunta **"¿nos vamos a apagar?"** con datos: medir el
+riesgo hídrico del país con El Niño de 2026, entender cómo el clima mueve el precio de bolsa y
+calcular cuánto le cuesta a EnerAndes su forma de comprar energía, para recomendar qué parte
+comprar por contrato y qué parte dejar en bolsa.
+
+El pipeline está organizado en tres capas:
 
 | Capa | Dónde | Qué tiene |
 |---|---|---|
 | **Bronce** | `data/bronze/` | Los datos tal cual llegan de cada fuente (Parquet) |
 | **Plata** | `data/silver/` | Datos limpios y validados con pandera, más archivos de cuarentena |
-| **Oro** | `data/observatorio.duckdb` | Esquema estrella construido con dbt: 5 hechos y 6 dimensiones |
+| **Oro** | `data/observatorio.duckdb` → `data/gold/*.parquet` | Esquema estrella construido con dbt: 7 hechos y 6 dimensiones |
 
-`data/bronze/`, `data/silver/` y el archivo `.duckdb` **no se suben a GitHub**: se reconstruyen con los comandos de abajo.
+`data/bronze/`, `data/silver/`, `data/gold/` y el archivo `.duckdb` **no se suben a GitHub**: se
+reconstruyen con los comandos de abajo o se descargan como artefacto del workflow.
 
 ### Arquitectura
 
@@ -38,17 +54,25 @@ flowchart LR
     B1 -.-> P2
     P1 -->|dbt build| O1
     O1 -->|consultas/oro/*.sql| R[Respuestas de negocio]
+    O1 -->|python -m src.exportar_oro| G[data/gold/*.parquet<br/>artefacto de GitHub Actions]
+    G --> D[Dashboard Streamlit<br/>dashboard/app.py]
 ```
 
 ---
 
-## Integrante y roles
+## Integrantes y roles
 
-- **Estudiante:** Cristian Vicioso. **Modalidad:** trabajo individual.
-- **Data Engineer:** extractores (`src/extract/`), orquestación (`src/pipeline.py`, `src/transformar.py`).
-- **Data Quality Analyst:** reglas de limpieza (`src/silver/`), esquemas de pandera (`src/quality/esquemas.py`) y reporte de calidad.
-- **Analytics Engineer:** modelo dimensional en dbt (`dbt/`), pruebas de pytest y de dbt.
-- **BI Analyst:** consultas de negocio sobre la capa oro (`consultas/oro/`).
+**Estudiante:** Cristian Vicioso. **Modalidad:** trabajo individual.
+
+El reto pide rotar los roles al empezar la Evidencia 3. Como el proyecto es individual, el mismo
+estudiante asume los cuatro roles en las dos etapas; la tabla muestra qué construyó en cada rol.
+
+| Integrante | Rol | Semanas 1 a 4 (Evidencias 1 y 2) | Semanas 5 a 7 (Evidencia 3) |
+|---|---|---|---|
+| Cristian Vicioso | **Data Engineer** | Extractores de bronce (`src/extract/`) y orquestación (`src/pipeline.py`, `src/transformar.py`) | Workflow de GitHub Actions (`.github/workflows/pipeline.yml`), exportación de la capa oro (`src/exportar_oro.py`) y corrección de las descargas de XM |
+| Cristian Vicioso | **Data Quality Analyst** | Reglas de limpieza (`src/silver/`), esquemas de pandera y reporte de calidad | Pruebas que corren en cada ejecución del workflow y 6 pruebas nuevas (`tests/test_exportar_oro.py`, `tests/test_dashboard.py`) |
+| Cristian Vicioso | **Analytics Engineer** | Modelo dimensional en dbt (5 hechos y 6 dimensiones) y pruebas de dbt | Hechos mensuales para el dashboard (`fact_mercado_mensual`, `fact_generacion_mensual`) |
+| Cristian Vicioso | **BI Analyst** | Consultas de negocio sobre la capa oro (`consultas/oro/`) | Dashboard en Streamlit (`dashboard/`) e informe final para la gerencia (`docs/informe_final.pdf`) |
 
 Bitácora: [`docs/bitacoras/vicioso_cristian.md`](docs/bitacoras/vicioso_cristian.md).
 
@@ -80,9 +104,18 @@ pip install -r requirements.txt
 
 python -m src.pipeline          # 1. capa bronce: descarga las fuentes (unos 40 min, sobre todo por el IDEAM)
 python -m src.transformar       # 2. capas plata y oro: limpia todo, valida con pandera y ejecuta dbt build
-python -m pytest                # pruebas de las reglas de limpieza
-python -m src.consultar         # ejecuta las consultas de consultas/oro/
+python -m pytest                # 3. las 28 pruebas de pytest
+python -m src.exportar_oro      # 4. exporta la capa oro a data/gold/*.parquet
+streamlit run dashboard/app.py  # 5. prende el dashboard: se abre solo en http://localhost:8502
+python -m src.consultar         # (opcional) ejecuta las consultas de consultas/oro/
 ```
+
+Para no esperar la descarga, se puede bajar la capa oro ya construida: en la pestaña **Actions**
+del repositorio se abre la última ejecución en verde, se descarga el artefacto `capa-oro` y se
+descomprime en `data/gold/`. Con eso basta para ejecutar el dashboard (paso 5).
+
+El puerto del dashboard está en [`.streamlit/config.toml`](.streamlit/config.toml) (8502, porque
+el 8501 lo usa el contenedor de Docker).
 
 `python -m src.transformar` hace, en orden:
 
@@ -102,14 +135,19 @@ src/
   quality/            esquemas.py (pandera, uno por tabla) y reporte.py (reporte de calidad)
   pipeline.py         python -m src.pipeline     -> bronce
   transformar.py      python -m src.transformar  -> plata + oro
+  exportar_oro.py     python -m src.exportar_oro -> data/gold/*.parquet
   consultar.py        python -m src.consultar    -> resultados de consultas/oro/
 dbt/models/
-  staging/            vistas sobre las tablas de plata (sources.yml)
+  staging/            vistas sobre las tablas de plata y de bronce (sources.yml)
   marts/              dimensiones y hechos + schema.yml (grano y pruebas)
 dbt/tests/generic/    prueba grano_unico
 consultas/oro/        consultas SQL de negocio
+dashboard/            app.py (Streamlit) y datos.py (cálculos, probados con pytest)
 docs/                 perfilamiento, reporte de calidad, modelo dimensional, diccionario, bitácora
+docs/informe/         informe final (HTML), gráficos y generar_graficos.py
+docs/capturas/        capturas del dashboard
 tests/                pruebas de pytest
+.github/workflows/    pipeline.yml (GitHub Actions)
 ```
 
 ---
@@ -159,10 +197,19 @@ a un valor por día.
 (15 días con precipitación fuera de 0 a 300 mm y 27 con temperatura fuera de -5 a 45 °C). El detalle de las 86 reglas
 está en [`docs/reporte_calidad.md`](docs/reporte_calidad.md).
 
-**Pruebas:** `python -m pytest` ejecuta 22 pruebas. Las 7 de la clase están en
-`tests/test_limpieza.py` y las 12 nuevas de la EA2, en `tests/test_reglas_ea2.py`: MWh → kWh,
-fechas `mar-24` y `03/2024`, `01/03/2026` como marzo, fase ENSO, trimestre → mes central,
-XM de 24 columnas a filas, entre otras.
+**Pruebas:** `python -m pytest` ejecuta 28 pruebas, y el workflow las corre en cada ejecución.
+Las 7 de la clase están en `tests/test_limpieza.py` y las 12 de la EA2, en
+`tests/test_reglas_ea2.py`: MWh → kWh, fechas `mar-24` y `03/2024`, `01/03/2026` como marzo, fase
+ENSO, trimestre → mes central, XM de 24 columnas a filas, entre otras. Las 6 nuevas de la EA3:
+
+| Prueba | Qué comprueba |
+|---|---|
+| `test_exportar_oro.py::test_exporta_un_parquet_por_tabla` | La exportación de la capa oro crea un Parquet por tabla, con sus filas |
+| `test_dashboard.py::test_costos_de_compra_cruza_fecha_id_con_mes_id` | Las ventas (`fecha_id` AAAAMMDD) se cruzan con el precio de su mes (`mes_id` AAAAMM) y el costo es energía × precio |
+| `test_dashboard.py::test_costo_bolsa_por_fase_calcula_el_kpi_de_la_pregunta_propia` | El KPI de la pregunta propia (costo medio en bolsa por fase ENSO) da el valor calculado a mano |
+| `test_dashboard.py::test_filtrar_ventas_por_anio_municipio_y_segmento` | Los filtros del dashboard (años, municipio, segmento) dejan las filas correctas |
+| `test_dashboard.py::test_demanda_por_hora_encuentra_la_hora_pico` | La demanda por hora se pasa a MWh y encuentra la hora pico |
+| `test_dashboard.py::test_correlacion_por_rezago_detecta_el_rezago_correcto` | La correlación por rezago encuentra el rezago de una serie desplazada 2 meses |
 
 ---
 
@@ -193,6 +240,8 @@ erDiagram
 | `fact_generacion_recurso` | fecha x hora x planta |
 | `fact_hidrologia_diaria` | fecha (embalses y aportes del SIN) |
 | `fact_clima_diario` | fecha x estación del IDEAM |
+| `fact_mercado_mensual` | mes (embalses %, aportes %, precio de bolsa y de contrato, ONI y fase ENSO), desde 2015 |
+| `fact_generacion_mensual` | mes x tipo de planta (energía y participación) |
 
 Dimensiones: `dim_fecha` (día, mes, trimestre, día de la semana y fase ENSO), `dim_municipio`,
 `dim_segmento`, `dim_recurso`, `dim_estacion`.
@@ -336,4 +385,121 @@ Archivos en [`consultas/oro/`](consultas/oro/). Los resultados se obtuvieron con
 | Envigado | 40.9 | 42.4 | 43.6 | 43 | 5.1 |
 
 **Lectura:** Comparando enero a septiembre de cada año, Caucasia (+20,8 %) y Turbo (+17 %) son los municipios que más crecen. Medellín concentra el 44 % de la energía vendida y crece un 9,4 %.
+
+---
+
+## Automatización con GitHub Actions
+
+[![pipeline-observatorio](https://github.com/cristianvicioso/pi4-observatorio-energia-Vicioso/actions/workflows/pipeline.yml/badge.svg)](https://github.com/cristianvicioso/pi4-observatorio-energia-Vicioso/actions/workflows/pipeline.yml)
+
+El workflow [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) se ejecuta:
+
+- **solo, todos los días** a las 11:00 UTC (6:00 a. m. en Colombia), con `schedule` y `cron: "0 11 * * *"`;
+- **a mano**, con el botón *Run workflow* de la pestaña Actions (`workflow_dispatch`);
+- en cada Pull Request hacia `main`.
+
+| Paso | Comando |
+|---|---|
+| Bronce (extracción) | `python -m src.pipeline` |
+| Plata (limpieza y pandera) | `python -m src.transformar --solo-plata` |
+| Oro (modelos y pruebas de dbt) | `dbt build --project-dir dbt --profiles-dir dbt` |
+| Pruebas | `python -m pytest -v` (28 pruebas) |
+| Exportar la capa oro | `python -m src.exportar_oro` (12 archivos Parquet) |
+| Publicar | `actions/upload-artifact` → artefacto `capa-oro`, guardado 7 días |
+
+Las descargas parciales del IDEAM se guardan en la caché de Actions, para que una ejecución
+cortada no empiece de cero. **No hay claves en el repositorio:** ninguna de las fuentes pide una.
+Si una fuente la pidiera, iría en *GitHub Secrets* y en un archivo `.env`, que ya está en `.gitignore`.
+
+---
+
+## Dashboard
+
+Hecho en **Streamlit** sobre la capa oro: [`dashboard/app.py`](dashboard/app.py) (la página) y
+[`dashboard/datos.py`](dashboard/datos.py) (los cálculos, probados con pytest).
+
+```bash
+streamlit run dashboard/app.py      # se abre solo en http://localhost:8502
+```
+
+**Dashboard publicado (Streamlit Community Cloud):** _enlace pendiente: se agrega después de publicarlo_.
+La versión publicada lee la copia de la capa oro en [`dashboard/datos_oro/`](dashboard/datos_oro/)
+(las 6 tablas que usa, unos 450 KB), porque `data/gold/` no se sube a GitHub. Para actualizarla:
+`python -m src.exportar_oro`, luego `python dashboard/actualizar_datos.py`, y se hace commit de la carpeta.
+En la nube se instala [`dashboard/requirements.txt`](dashboard/requirements.txt) (solo streamlit, pandas y pyarrow).
+
+- **Filtros:** rango de años, fase ENSO, municipio y segmento.
+- **4 KPIs arriba:** embalses del último mes, precio de bolsa, ONI con su fase y participación hidráulica.
+- **Una pestaña por pregunta de negocio**, con 10 gráficos y 3 tablas en total:
+
+| Pestaña | Pregunta | Visualizaciones |
+|---|---|---|
+| 1 · Riesgo hídrico | ¿Cómo han evolucionado los embalses y en qué se parece 2026 a los Niños anteriores? | Línea de embalses desde 2015 + tabla por episodio de El Niño |
+| 2 · Clima → precio | ¿Qué relación hay entre el ONI, los aportes y el precio de bolsa? | Líneas de ONI, precio y aportes + barras de correlación por rezago |
+| 3 · Generación | ¿De qué fuente viene la energía y cómo cambia en época seca? | Barras apiladas por tipo de planta y mes |
+| 4 · Demanda | ¿Cuáles son los patrones de demanda? ¿Cuál es la hora pico? | KPI de hora pico + demanda por hora y por día de la semana |
+| 5 · Impacto en el negocio | ¿Cuánto habría costado comprar en bolsa en lugar de por contrato? | Barras de costo por mes + tabla de riesgo por municipio y segmento |
+| 6 · Pregunta propia | ¿Cuánto le cuesta a EnerAndes la energía que compra en bolsa según la fase ENSO? | Costo medio por kWh y costo mensual por fase + tabla |
+
+| | |
+|---|---|
+| ![Riesgo hídrico](docs/capturas/dashboard_1.png) | ![Clima y precio](docs/capturas/dashboard_2.png) |
+| ![Generación](docs/capturas/dashboard_3.png) | ![Demanda](docs/capturas/dashboard_4.png) |
+| ![Impacto en el negocio](docs/capturas/dashboard_5.png) | ![Pregunta propia](docs/capturas/dashboard_6.png) |
+
+---
+
+## Hallazgos principales
+
+El detalle, con un gráfico por pregunta, está en el [informe final](docs/informe_final.pdf)
+(dirigido a la gerencia de EnerAndes). Datos del 1 de enero de 2023 al 30 de septiembre de 2026.
+
+1. **Riesgo hídrico:** en septiembre de 2026 los embalses están en **78,4 %** y en 2026 promedian
+   73,3 %, frente a 55,8 % en El Niño 2015-2016 y 57,3 % en El Niño 2023-2024 (mínimo de 30,7 % en
+   abril de 2024). No hay riesgo inmediato de apagón, pero los aportes bajaron de 139 % a 66 % de lo normal.
+2. **Clima y precio:** los aportes mueven el precio en el mismo mes (correlación **-0,68**); el ONI
+   avisa con 1 a 2 meses (+0,42). Con El Niño el precio de bolsa promedio fue 673 COP/kWh, frente a
+   265 con La Niña; el de contrato casi no cambia (281 a 291 COP/kWh).
+3. **Generación:** con El Niño la generación térmica sube al **29 %** (12 % con La Niña). Récord:
+   46,6 % en abril de 2024.
+4. **Demanda:** la hora pico es las **19:00** (10.925 MWh, +35 % frente a las 3:00), y a esa hora
+   la bolsa cuesta un 60 % más que en la madrugada.
+5. **Impacto en el negocio:** EnerAndes compra el **22 %** de su energía en bolsa todos los años.
+   Esa energía le costó **127.700 millones de pesos más** que si la hubiera contratado (2023 a
+   sep. 2026). Medellín, Bello, Itagüí y Envigado concentran el 71,4 % de esa energía.
+6. **Pregunta propia:** con El Niño cada kWh comprado en bolsa le costó a EnerAndes **674 COP**,
+   2,6 veces lo que le costó con La Niña (261 COP/kWh).
+
+**Recomendación principal:** bajar la compra en bolsa del 22 % al 10 % mientras el ONI esté en +0,5
+o más. Con los precios reales, en los 16 meses de El Niño eso habría ahorrado unos 47.500 millones de pesos.
+
+---
+
+## Uso de IA
+
+| Herramienta | Para qué se usó |
+|---|---|
+| **Claude Code** (Anthropic, en VS Code) | Revisar y depurar código (por ejemplo, el cruce de `fecha_id` con `mes_id` del dashboard y la descarga de los embalses, que llegaban en kWh en lugar de %), proponer pruebas de pytest, ajustar la configuración de Streamlit, redactar borradores de la documentación y del informe, y preparar los commits. |
+
+Toda salida de la IA se revisó antes de aceptarla: el código se ejecutó y se probó (`pytest`,
+`dbt build` y el dashboard en el navegador), y cada número del informe y de este README se volvió
+a calcular con la capa oro. Las decisiones de limpieza, de modelado y las recomendaciones son del
+estudiante. No se le dieron a la IA datos personales ni claves.
+
+---
+
+## Limitaciones
+
+- **Precio de contrato:** se usa el promedio de los contratos del mercado (XM, `PrecPromCont`), no el
+  de los contratos reales de EnerAndes, que no están en los datos. Los ahorros son estimaciones.
+- **Pocos meses de La Niña:** solo 4 meses entre 2023 y 2026 (16 de El Niño y 25 neutrales).
+- **Correlación no es causalidad:** el precio también depende del gas, de los mantenimientos y de la
+  regulación (octubre de 2024 tuvo el precio más alto, 1.553 COP/kWh, en un mes neutral).
+- **IDEAM:** pocas estaciones entre 2023-09 y 2024-10 y sin datos después de 2026-07.
+- **Ventas de EnerAndes:** 43 filas en cuarentena y 28 sin valor facturado; son mensuales, así que no
+  permiten medir la exposición por hora.
+- **Periodo:** los datos llegan al 30 de septiembre de 2026 y el ONI se publica con 1 o 2 meses de retraso.
+- **Dashboard publicado:** muestra la copia de `dashboard/datos_oro/` (datos hasta el 30 de
+  septiembre de 2026). No se actualiza sola con cada ejecución del workflow: hay que repetir
+  `python dashboard/actualizar_datos.py` y hacer commit.
 

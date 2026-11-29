@@ -1,16 +1,15 @@
--- fact_mercado_horario
--- Grano: una fila por FECHA x HORA del Sistema Interconectado Nacional (2023-01-01 a 2026-09-30).
--- Une el precio de bolsa y la demanda comercial de esa hora, y agrega la TRM del dia
--- para expresar el precio tambien en dolares.
+-- Tabla de HECHOS: precio y demanda, UNA HORA por fila (rango de la clase).
+-- Responde: P4 (patrones de demanda por hora, dia de la semana y mes; hora pico).
+
 select
-    cast(strftime(coalesce(p.fecha, d.fecha), '%Y%m%d') as integer)    as fecha_id,
-    coalesce(p.hora, d.hora)                                            as hora,
-    p.precio_bolsa_cop_kwh,
-    d.demanda_kwh,
-    t.trm_cop_usd,
-    p.precio_bolsa_cop_kwh * 1000 / t.trm_cop_usd                       as precio_bolsa_usd_mwh
-from {{ ref('stg_precio_bolsa') }} as p
-full outer join {{ ref('stg_demanda') }} as d
-    on p.fecha = d.fecha and p.hora = d.hora
-left join {{ ref('stg_trm') }} as t
-    on t.fecha = coalesce(p.fecha, d.fecha)
+    fecha,
+    hora,
+    -- isodow: dia de la semana, 1 = lunes ... 7 = domingo
+    isodow(fecha)                                as dia_semana,
+    -- El nombre del dia, para mostrarlo en el dashboard
+    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes',
+     'Sábado', 'Domingo'][isodow(fecha)]         as dia_nombre,
+    cast(date_trunc('month', fecha) as date)     as mes,
+    precio_cop_kwh,
+    demanda_kwh
+from {{ ref('stg_mercado_horario') }}

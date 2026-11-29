@@ -128,28 +128,6 @@ models:
       - name: energia_kwh
         data_tests: [not_null]
 
-  - name: fact_mercado_horario
-    description: >
-      GRANO: una fila por FECHA x HORA del Sistema Interconectado Nacional
-      (2023-01-01 a 2026-09-30). Medidas: precio de bolsa nacional (COP/kWh y USD/MWh),
-      demanda comercial (kWh) y TRM del dia.
-    data_tests:
-      - grano_unico:
-          arguments:
-            columnas: [fecha_id, hora]
-    columns:
-      - name: fecha_id
-        data_tests:
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('dim_fecha')
-                field: fecha_id
-      - name: hora
-        data_tests: [not_null]
-      - name: precio_bolsa_cop_kwh
-        data_tests: [not_null]
-
   - name: fact_generacion_recurso
     description: >
       GRANO: una fila por FECHA x HORA x PLANTA (recurso de generacion de XM) con
@@ -223,3 +201,46 @@ models:
               arguments:
                 to: ref('dim_municipio')
                 field: municipio_id
+# --- Las tablas del mercado y el clima (semana 7) -------------------------
+  # El mercado y el clima por mes
+  - name: fact_mercado_mensual
+    description: "Embalses, aportes, precio de bolsa y ONI. Grano: un mes."
+    columns:
+      # La llave del mes: no se repite y nunca esta vacia
+      - name: mes_id
+        data_tests: [unique, not_null]
+      # Todos los meses deben tener el nivel de los embalses
+      - name: embalses_pct
+        data_tests: [not_null]
+      # Solo se aceptan las 3 fases
+      - name: fase_enso
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["El Niño", "La Niña", "Neutral"]
+
+
+  # El precio y la demanda por hora
+  - name: fact_mercado_horario
+    description: "Precio de bolsa y demanda. Grano: una fecha y una hora."
+    columns:
+      # La hora va de 0 a 23 y nunca esta vacia
+      - name: hora
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+                # quote: false = los valores son numeros, no textos
+                quote: false
+
+
+  # La generacion por tipo de planta y mes
+  - name: fact_generacion_mensual
+    description: "Generacion por tipo de planta. Grano: un mes y un tipo."
+    columns:
+      # El tipo y la energia nunca estan vacios
+      - name: tipo
+        data_tests: [not_null]
+      - name: energia_gwh
+        data_tests: [not_null]

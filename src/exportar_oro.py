@@ -21,8 +21,11 @@ from src.utils import log   # log: escribe un mensaje con la hora al inicio
 # Lista con los nombres de las tablas del esquema estrella que crea dbt
 # (los archivos .sql de dbt/models/marts/). Se exporta una por una
 TABLAS_ORO = [
+    # Dimensiones (dim_fecha reemplazo a dim_mes)
     "dim_fecha", "dim_municipio", "dim_segmento", "dim_recurso", "dim_estacion",
-    "fact_ventas_mensual", "fact_mercado_horario", "fact_generacion_recurso",
+    # Hechos
+    "fact_ventas_mensual", "fact_mercado_horario", "fact_mercado_mensual",
+    "fact_generacion_recurso", "fact_generacion_mensual",
     "fact_hidrologia_diaria", "fact_clima_diario",
 ]
 

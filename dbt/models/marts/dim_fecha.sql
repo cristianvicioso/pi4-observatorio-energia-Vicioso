@@ -29,4 +29,4 @@ select
     coalesce(o.fase_enso, 'Sin dato')                       as fase_enso
 from dias as d
 left join {{ ref('stg_oni') }} as o
-    on o.periodo = strftime(d.fecha, '%Y-%m')
+    on o.mes = date_trunc('month', d.fecha)

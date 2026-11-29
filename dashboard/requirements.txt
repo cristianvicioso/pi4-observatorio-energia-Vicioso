@@ -1,0 +1,6 @@
+# Librerias del dashboard publicado en Streamlit Community Cloud.
+# Streamlit Cloud busca primero este archivo (en la carpeta de app.py), asi no
+# instala dbt ni pandera, que el dashboard no necesita.
+streamlit>=1.40
+pandas>=2.2
+pyarrow>=17.0

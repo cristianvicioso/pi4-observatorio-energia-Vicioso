@@ -107,3 +107,64 @@ Antes de ampliar la capa plata revisé qué había en `data/bronze/`. Hallazgos:
   precio (-0,55). EnerAndes compra cerca del 22 % de su energía en bolsa todos los años.
 - Documentación (modelo dimensional, diccionario, consultas y README) en un segundo PR, y luego
   el tag `ea2`.
+
+---
+
+## Evidencia 3 - Automatización, dashboard e informe
+
+Roles: al ser trabajo individual sigo con los cuatro roles; la tabla del README muestra qué hice
+en cada uno en las semanas 1 a 4 y 5 a 7.
+
+### 2026-11-26 - GitHub Actions (PR #5)
+
+- Workflow `.github/workflows/pipeline.yml`: corre todos los días (cron, 6:00 a. m. de Colombia),
+  a mano y en cada PR. Hace bronce, plata con pandera, `dbt build`, pytest, exporta la capa oro
+  a Parquet (`src/exportar_oro.py`) y la publica como artefacto `capa-oro`.
+- Prueba nueva: `tests/test_exportar_oro.py` (un Parquet por tabla).
+- Decisión: la primera ejecución se cancelaba a los 30 minutos porque el IDEAM tarda más de una
+  hora. Subí el límite a 3 horas y guardo las ventanas descargadas del IDEAM en la caché de
+  Actions, así una ejecución cortada no empieza de cero.
+
+### 2026-11-27 - Extracción de XM y modelos para el dashboard
+
+- `src/config.py` concentra fechas, URLs y métricas; `src/utils/http.py` agrega reintentos.
+- Modelos nuevos en dbt: `fact_mercado_mensual` (embalses, aportes, precios, ONI y fase por mes,
+  desde 2015) y `fact_generacion_mensual` (mezcla por tipo de planta).
+- Dashboard en Streamlit (`dashboard/app.py` y `dashboard/datos.py`), una pestaña por pregunta.
+- Error encontrado: el dashboard se caía con `KeyError: 'mes_id'`. Las ventas traen `fecha_id`
+  (AAAAMMDD) y el mercado `mes_id` (AAAAMM); ahora `mes_id = fecha_id // 100`.
+- `.streamlit/config.toml`: abre el navegador solo y usa el puerto 8502 (el 8501 lo ocupa el
+  contenedor de Docker).
+
+### 2026-11-28 - Pregunta propia, pruebas, corrección de XM, informe
+
+- Pregunta propia: **¿cuánto le cuesta a EnerAndes la energía que compra en bolsa según la fase
+  ENSO?** Cruza EnerAndes (energía en bolsa), XM (precio del mes) y NOAA (fase).
+- 5 pruebas nuevas en `tests/test_dashboard.py` (cruce de llaves, KPI de la pregunta propia,
+  filtros, hora pico y correlación por rezago). Total: 28 pruebas.
+- **Error importante encontrado al tomar las capturas:** el KPI de embalses mostraba
+  57.081.426.429 en lugar de un porcentaje. `src/pipeline.py` guardaba en `xm_embalses` el
+  volumen en kWh **por embalse** (lo que usa la capa plata), pero el modelo nuevo de dbt lo leía
+  como **porcentaje del sistema**. Además el pipeline no descargaba los precios diarios ni los
+  aportes medios, así que `dbt build` habría fallado en GitHub Actions. Lo corregí descargando
+  los totales del sistema en archivos aparte (`xm_embalses_sistema` desde 2015,
+  `xm_aportes_sistema`, etc.). `dbt build`: PASS=85, ERROR=0. Embalses en sep. 2026: 78,4 %.
+- Capturas del dashboard en `docs/capturas/` e informe final de 10 páginas para la gerencia
+  (`docs/informe_final.pdf`, generado desde `docs/informe/informe_final.html`).
+
+### Hallazgos de la Evidencia 3
+
+- Con El Niño, cada kWh comprado en bolsa le costó a EnerAndes 674 COP, 2,6 veces más que con
+  La Niña. Su 22 % fijo en bolsa le costó 127.700 millones más que contratar (2023 a sep. 2026).
+- Recomendación: bajar al 10 % en bolsa mientras el ONI esté en +0,5 o más (ahorro estimado de
+  unos 47.500 millones en los 16 meses de El Niño).
+
+### Aprendizajes
+
+- Una prueba que pasa no garantiza que el dato sea correcto: el error de los embalses pasaba
+  todas las pruebas y solo se notó al mirar el dashboard. Mirar los datos con los ojos también
+  es parte de la calidad.
+- Si dos programas guardan archivos con el mismo nombre y distinto contenido, uno pisa al otro
+  sin avisar. Cada archivo de bronce debe tener un solo dueño.
+- Un workflow que corre todos los días obliga a que el pipeline funcione desde cero: lo que solo
+  existe en mi computador se descubre ahí.

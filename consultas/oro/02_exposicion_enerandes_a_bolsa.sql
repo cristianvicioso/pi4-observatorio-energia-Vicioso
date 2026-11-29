@@ -2,9 +2,9 @@
 -- al precio de bolsa promedio de cada mes, frente a lo que factura?
 -- Tablas: fact_ventas_mensual + fact_mercado_horario + dim_fecha
 with precio_mes as (
-    select f.periodo, avg(m.precio_bolsa_cop_kwh) as precio_bolsa_cop_kwh
+    select f.periodo, avg(m.precio_cop_kwh) as precio_bolsa_cop_kwh
     from main.fact_mercado_horario as m
-    join main.dim_fecha as f on f.fecha_id = m.fecha_id
+    join main.dim_fecha as f on f.fecha = m.fecha
     group by f.periodo
 ),
 
