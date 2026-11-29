@@ -11,7 +11,8 @@ y se abre en el navegador: http://localhost:8502
 import streamlit as st
 
 # Los datos y los calculos (dashboard/datos.py)
-from datos import cargar, correlacion_por_rezago, costos_de_compra, demanda_por, ventas_con_nombres
+from datos import (cargar, correlacion_por_rezago, costo_bolsa_por_fase, costos_de_compra, demanda_por,
+                   filtrar_ventas, ventas_con_nombres)
 
 # --- Configuracion de la pagina -------------------------------------------
 # title = el titulo de la pestana; layout="wide" = usar todo el ancho de la pantalla
@@ -143,12 +144,8 @@ with p4:
 
 with p5:
     st.subheader("¿Cuánto habría costado comprar en bolsa en lugar de por contrato?")
-    v = ventas
-    # Si se eligio algun municipio o segmento, se filtra; si no, quedan todos
-    if municipios:
-        v = v[v["municipio"].isin(municipios)]
-    if segmentos:
-        v = v[v["segmento"].isin(segmentos)]
+    # Filtros de anos, municipio y segmento (si no se elige ninguno, quedan todos)
+    v = filtrar_ventas(ventas, desde, hasta, municipios, segmentos)
     costos = costos_de_compra(v, mensual)
     contrato = costos[costos["tipo_compra"] == "Contrato"]
     # Por mes: lo que costo por contrato frente a lo que habria costado en bolsa (millones)
@@ -174,9 +171,26 @@ with p5:
                  .sort_values("Sobrecosto (millones)", ascending=False), hide_index=True)
 
 with p6:
-    st.subheader("Pregunta propia (ejemplo): ¿en qué fase ENSO es más caro el precio de bolsa?")
-    st.caption("Integra NOAA (la fase ENSO) y XM (el precio de bolsa). Cada equipo formula la suya.")
-    por_fase = (filtro[filtro["fase_enso"] != "Sin dato"].dropna(subset=["precio_bolsa_cop_kwh"])
-                .groupby("fase_enso", as_index=False)["precio_bolsa_cop_kwh"].mean().round(0))
-    st.bar_chart(por_fase, x="fase_enso", y="precio_bolsa_cop_kwh", height=280,
-                 x_label="Fase ENSO", y_label="Precio de bolsa promedio (COP/kWh)")
+    st.subheader("Pregunta propia: ¿cuánto le cuesta a EnerAndes la energía que compra en bolsa según la fase ENSO?")
+    st.caption("Integra EnerAndes (energía comprada en bolsa), XM (precio de bolsa del mes) y NOAA (fase ENSO). "
+               "Respeta los filtros de años, fase ENSO, municipio y segmento.")
+    # Los costos de la pestana 5 (ya filtrados), solo en los meses de las fases elegidas
+    meses_fase = mensual[mensual["fase_enso"].isin(fases)]
+    por_fase = costo_bolsa_por_fase(costos, meses_fase)
+    if por_fase.empty:
+        st.warning("No hay ventas en bolsa con los filtros elegidos.")
+    else:
+        c1, c2 = st.columns(2)
+        c1.bar_chart(por_fase, x="fase_enso", y="costo_medio_cop_kwh", height=280, sort=False,
+                     x_label="Fase ENSO", y_label="Costo medio en bolsa (COP/kWh)")
+        c2.bar_chart(por_fase, x="fase_enso", y="costo_mensual_millones", height=280, sort=False,
+                     x_label="Fase ENSO", y_label="Costo mensual promedio (millones)")
+        st.dataframe(por_fase.rename(columns={
+            "fase_enso": "Fase ENSO", "meses": "Meses", "energia_bolsa_gwh": "Energía en bolsa (GWh)",
+            "costo_mensual_millones": "Costo mensual (millones)", "costo_medio_cop_kwh": "Costo medio (COP/kWh)"}),
+            hide_index=True)
+        caro, barato = por_fase.iloc[0], por_fase.iloc[-1]
+        if len(por_fase) > 1:
+            st.info(f"Con {caro['fase_enso']} cada kWh comprado en bolsa costó {caro['costo_medio_cop_kwh']:,.0f} COP, "
+                    f"{caro['costo_medio_cop_kwh'] / barato['costo_medio_cop_kwh']:.1f} veces lo que costó con "
+                    f"{barato['fase_enso']} ({barato['costo_medio_cop_kwh']:,.0f} COP/kWh).")

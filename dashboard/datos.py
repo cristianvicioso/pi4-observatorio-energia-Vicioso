@@ -61,6 +61,49 @@ def costos_de_compra(ventas: pd.DataFrame, mercado: pd.DataFrame) -> pd.DataFram
     return df
 
 
+def filtrar_ventas(ventas: pd.DataFrame, desde: int, hasta: int,
+                   municipios=None, segmentos=None) -> pd.DataFrame:
+    """
+    Aplica los filtros del dashboard a las ventas: rango de anos y, si se eligen,
+    municipios y segmentos (una lista vacia o None = todos).
+    """
+    # fecha_id = AAAAMMDD -> el ano son los 4 primeros digitos: 20230101 // 10000 = 2023
+    anio = ventas["fecha_id"] // 10000
+    df = ventas[(anio >= desde) & (anio <= hasta)]
+    if municipios:
+        df = df[df["municipio"].isin(municipios)]
+    if segmentos:
+        df = df[df["segmento"].isin(segmentos)]
+    return df
+
+
+def costo_bolsa_por_fase(costos: pd.DataFrame, mercado: pd.DataFrame) -> pd.DataFrame:
+    """
+    Pregunta propia: cuanto le cuesta a EnerAndes la energia que compra EN BOLSA
+    segun la fase ENSO del mes. Integra EnerAndes (ventas), XM (precio) y NOAA (fase).
+
+    costos:  la salida de costos_de_compra (necesita mes_id, tipo_compra, energia_kwh, costo_bolsa)
+    mercado: necesita mes_id y fase_enso
+    Devuelve una fila por fase con:
+      meses:                 cuantos meses de esa fase hay en las ventas
+      energia_bolsa_gwh:     la energia comprada en bolsa en esos meses
+      costo_mensual_millones: lo que costo esa energia, en promedio por mes
+      costo_medio_cop_kwh:   costo / energia = el precio que pago en promedio
+    """
+    bolsa = costos[costos["tipo_compra"] == "Bolsa"]
+    # Una fila por mes: la energia y el costo de ese mes, con su fase
+    por_mes = (bolsa.groupby("mes_id", as_index=False)[["energia_kwh", "costo_bolsa"]].sum()
+               .merge(mercado[["mes_id", "fase_enso"]], on="mes_id", how="inner")
+               .dropna(subset=["fase_enso", "costo_bolsa"]))
+    por_fase = por_mes.groupby("fase_enso", as_index=False).agg(
+        meses=("mes_id", "nunique"), energia_kwh=("energia_kwh", "sum"), costo=("costo_bolsa", "sum"))
+    por_fase["energia_bolsa_gwh"] = (por_fase["energia_kwh"] / 1e6).round(1)
+    por_fase["costo_mensual_millones"] = (por_fase["costo"] / por_fase["meses"] / 1e6).round(0)
+    por_fase["costo_medio_cop_kwh"] = (por_fase["costo"] / por_fase["energia_kwh"]).round(1)
+    return por_fase[["fase_enso", "meses", "energia_bolsa_gwh", "costo_mensual_millones",
+                     "costo_medio_cop_kwh"]].sort_values("costo_medio_cop_kwh", ascending=False)
+
+
 def correlacion_por_rezago(df: pd.DataFrame, causa: str, efecto: str, max_meses: int = 6) -> pd.DataFrame:
     """
     Pregunta 2: con cuantos meses de rezago se nota la CAUSA (por ejemplo, el ONI)
