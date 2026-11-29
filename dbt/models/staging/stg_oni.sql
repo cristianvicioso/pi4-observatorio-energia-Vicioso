@@ -18,4 +18,4 @@ select
         when try_cast("ANOM" as double) <= -0.5 then 'La Niña'
         else 'Neutral'
     end                                            as fase_enso
-from {{ source('bronce', 'noaa_oni') }}
+from {{ source('bronce', 'noaa_oni_index') }}

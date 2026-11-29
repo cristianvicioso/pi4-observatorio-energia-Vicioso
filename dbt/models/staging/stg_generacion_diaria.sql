@@ -8,7 +8,7 @@ with por_hora as (
 tipos as (
     -- El tipo de cada planta. upper(): XM escribe 'SOLAR' y tambien 'Solar'
     select distinct "Code" as code, upper("Type") as tipo
-    from {{ source('bronce', 'xm_recursos') }}
+    from {{ source('bronce', 'xm_listado_recursos') }}
 )
 
 select

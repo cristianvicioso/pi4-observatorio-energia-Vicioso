@@ -41,14 +41,15 @@ sources:
     meta:
       # -> data/bronze/xm_precio_bolsa.parquet, data/bronze/noaa_oni.parquet...
       external_location: "data/bronze/{name}.parquet"
+    # Todas las descarga "python -m src.pipeline" (src/pipeline.py)
     tables:
       - name: xm_precio_bolsa      # precio de bolsa, por hora
-      - name: xm_demanda           # demanda real, por hora
-      - name: xm_embalses          # volumen util de los embalses, por dia (fraccion de 0 a 1)
+      - name: xm_demanda           # demanda comercial, por hora
+      - name: xm_embalses_sistema  # volumen util de TODOS los embalses, por dia (fraccion de 0 a 1)
       - name: xm_precio_bolsa_diario  # precio de bolsa del dia, ponderado (COP/kWh)
       - name: xm_precio_contrato   # precio promedio de los contratos, por dia (COP/kWh)
-      - name: xm_aportes           # agua que llega a los embalses, por dia (kWh)
+      - name: xm_aportes_sistema   # agua que llega a TODOS los embalses, por dia (kWh)
       - name: xm_aportes_media     # lo que llega en promedio historico, por dia (kWh)
       - name: xm_generacion        # generacion de cada planta, por hora (kWh)
-      - name: xm_recursos          # las plantas con su tipo (HIDRAULICA, TERMICA...)
-      - name: noaa_oni             # el indice ONI de El Nino, por trimestre movil
+      - name: xm_listado_recursos  # las plantas con su tipo (HIDRAULICA, TERMICA...)
+      - name: noaa_oni_index       # el indice ONI de El Nino, por trimestre movil

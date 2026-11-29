@@ -8,6 +8,7 @@ select
     -- mucho menos de lo normal en las cuencas. nullif evita dividir por 0
     try_cast(a."Value" as double)
         / nullif(try_cast(m."Value" as double), 0) * 100       as aportes_pct
-from {{ source('bronce', 'xm_embalses') }} as e
-left join {{ source('bronce', 'xm_aportes') }} as a on e."Date" = a."Date"
+-- Los totales del SISTEMA (una fila por dia), no los archivos por embalse y por rio
+from {{ source('bronce', 'xm_embalses_sistema') }} as e
+left join {{ source('bronce', 'xm_aportes_sistema') }} as a on e."Date" = a."Date"
 left join {{ source('bronce', 'xm_aportes_media') }} as m on e."Date" = m."Date"

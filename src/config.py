@@ -35,13 +35,13 @@ XM_METRICAS = [
     # Generacion de cada planta, hora por hora (pregunta 3): unas 16.000 filas por mes
     ("Gene", "Recurso", "hourly", "xm_generacion", FECHA_INICIO),
     # --- Por DIA: una sola fila por dia, rapidas ---
-    ("PorcVoluUtilDiar", "Sistema", "daily", "xm_embalses", FECHA_HISTORIA),
+    ("PorcVoluUtilDiar", "Sistema", "daily", "xm_embalses_sistema", FECHA_HISTORIA),
     # Precio de bolsa del dia, ponderado por la demanda de cada hora
     ("PPPrecBolsNaci", "Sistema", "daily", "xm_precio_bolsa_diario", FECHA_PRECIO),
     # Precio promedio de los CONTRATOS: lo que se paga si se compra por contrato
     ("PrecPromCont", "Sistema", "daily", "xm_precio_contrato", FECHA_PRECIO),
     # Aportes hidricos: el agua que llega a los embalses (en energia, kWh)...
-    ("AporEner", "Sistema", "daily", "xm_aportes", FECHA_PRECIO),
+    ("AporEner", "Sistema", "daily", "xm_aportes_sistema", FECHA_PRECIO),
     # ...y lo que llega en promedio historico ese dia: aportes / media = % de lo normal
     ("AporEnerMediHist", "Sistema", "daily", "xm_aportes_media", FECHA_PRECIO),
 ]
@@ -49,7 +49,7 @@ XM_METRICAS = [
 # cada planta (HIDRAULICA, TERMICA, SOLAR, EOLICA...): asi se agrupa la generacion
 XM_LISTAS = [
     # (MetricId, Entity, nombre del archivo en bronce)
-    ("ListadoRecursos", "Sistema", "xm_recursos"),
+    ("ListadoRecursos", "Sistema", "xm_listado_recursos"),
 ]
 
 # --- Fuente 2: IDEAM en datos.gov.co (API Socrata / SoQL) ------------------
