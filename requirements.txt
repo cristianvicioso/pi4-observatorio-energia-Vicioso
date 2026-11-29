@@ -7,3 +7,4 @@ pandera>=0.30
 dbt-duckdb>=1.9
 pytest>=8
 streamlit>=1.40
+matplotlib>=3.8      # graficos del informe (docs/informe/generar_graficos.py)
