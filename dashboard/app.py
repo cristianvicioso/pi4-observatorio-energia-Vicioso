@@ -18,6 +18,20 @@ from datos import (cargar, correlacion_por_rezago, costo_bolsa_por_fase, costos_
 # title = el titulo de la pestana; layout="wide" = usar todo el ancho de la pantalla
 st.set_page_config(page_title="Observatorio Energía y Clima", layout="wide")
 
+# El traductor automatico del navegador (Chrome, Edge) cambia el texto de la pagina mientras
+# Streamlit la dibuja y la rompe con el error "removeChild ... no es hijo de este nodo".
+# La pagina ya esta en espanol: se marca como "no traducir" (lang="es" y translate="no")
+import streamlit.components.v1 as components  # noqa: E402
+components.html("""<script>
+  const doc = window.parent.document;
+  doc.documentElement.setAttribute("lang", "es");
+  doc.documentElement.setAttribute("translate", "no");
+  doc.documentElement.classList.add("notranslate");
+  if (!doc.querySelector('meta[name="google"]')) {
+    const m = doc.createElement("meta"); m.name = "google"; m.content = "notranslate"; doc.head.appendChild(m);
+  }
+</script>""", height=0)
+
 
 # @st.cache_data: lee los archivos UNA vez y los guarda en memoria.
 # Sin esto, Streamlit los leeria otra vez con cada clic en un filtro
