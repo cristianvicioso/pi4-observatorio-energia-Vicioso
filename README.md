@@ -7,7 +7,7 @@ eléctrico (XM), el clima (IDEAM), el fenómeno de El Niño/La Niña (NOAA) y la
 todos los días en GitHub Actions y alimenta un dashboard en Streamlit.
 
 **Entregables de la Evidencia 3:** [informe final (PDF)](docs/informe_final.pdf) ·
-[dashboard](dashboard/app.py) · [workflow](.github/workflows/pipeline.yml) ·
+[dashboard publicado](https://observatorio-enerandes-cv.streamlit.app) ([código](dashboard/app.py)) · [workflow](.github/workflows/pipeline.yml) ·
 [bitácora](docs/bitacoras/vicioso_cristian.md)
 
 ## Objetivo
@@ -422,7 +422,10 @@ Hecho en **Streamlit** sobre la capa oro: [`dashboard/app.py`](dashboard/app.py)
 streamlit run dashboard/app.py      # se abre solo en http://localhost:8502
 ```
 
-**Dashboard publicado (Streamlit Community Cloud):** _enlace pendiente: se agrega después de publicarlo_.
+**Dashboard publicado (Streamlit Community Cloud):** https://observatorio-enerandes-cv.streamlit.app
+
+Si el navegador ofrece traducir la página, no hace falta: ya está en español, y el traductor
+automático rompe las páginas de Streamlit (error `removeChild`). El dashboard se marca como "no traducir".
 La versión publicada lee la copia de la capa oro en [`dashboard/datos_oro/`](dashboard/datos_oro/)
 (las 6 tablas que usa, unos 450 KB), porque `data/gold/` no se sube a GitHub. Para actualizarla:
 `python -m src.exportar_oro`, luego `python dashboard/actualizar_datos.py`, y se hace commit de la carpeta.
