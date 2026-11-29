@@ -422,6 +422,12 @@ Hecho en **Streamlit** sobre la capa oro: [`dashboard/app.py`](dashboard/app.py)
 streamlit run dashboard/app.py      # se abre solo en http://localhost:8502
 ```
 
+**Dashboard publicado (Streamlit Community Cloud):** _enlace pendiente: se agrega después de publicarlo_.
+La versión publicada lee la copia de la capa oro en [`dashboard/datos_oro/`](dashboard/datos_oro/)
+(las 6 tablas que usa, unos 450 KB), porque `data/gold/` no se sube a GitHub. Para actualizarla:
+`python -m src.exportar_oro`, luego `python dashboard/actualizar_datos.py`, y se hace commit de la carpeta.
+En la nube se instala [`dashboard/requirements.txt`](dashboard/requirements.txt) (solo streamlit, pandas y pyarrow).
+
 - **Filtros:** rango de años, fase ENSO, municipio y segmento.
 - **4 KPIs arriba:** embalses del último mes, precio de bolsa, ONI con su fase y participación hidráulica.
 - **Una pestaña por pregunta de negocio**, con 10 gráficos y 3 tablas en total:
@@ -493,6 +499,7 @@ estudiante. No se le dieron a la IA datos personales ni claves.
 - **Ventas de EnerAndes:** 43 filas en cuarentena y 28 sin valor facturado; son mensuales, así que no
   permiten medir la exposición por hora.
 - **Periodo:** los datos llegan al 30 de septiembre de 2026 y el ONI se publica con 1 o 2 meses de retraso.
-- **Dashboard:** se ejecuta localmente (no está publicado en Streamlit Community Cloud) y necesita
-  `data/gold/`, que se construye con el pipeline o se descarga del artefacto del workflow.
+- **Dashboard publicado:** muestra la copia de `dashboard/datos_oro/` (datos hasta el 30 de
+  septiembre de 2026). No se actualiza sola con cada ejecución del workflow: hay que repetir
+  `python dashboard/actualizar_datos.py` y hacer commit.
 

@@ -11,8 +11,16 @@ from pathlib import Path
 # pandas: tablas en memoria (DataFrames)
 import pandas as pd
 
-# La carpeta de la capa oro: dos niveles arriba de este archivo (la raiz) + data/gold
-CARPETA_ORO = Path(__file__).resolve().parent.parent / "data" / "gold"
+# Las tablas de la capa oro que usa el dashboard (las copia dashboard/actualizar_datos.py)
+TABLAS_DASHBOARD = ["fact_mercado_mensual", "fact_mercado_horario", "fact_generacion_mensual",
+                    "fact_ventas_mensual", "dim_municipio", "dim_segmento"]
+
+# La carpeta de la capa oro: dos niveles arriba de este archivo (la raiz) + data/gold.
+# data/gold/ no se sube a GitHub. Si no existe (por ejemplo, en Streamlit Community Cloud),
+# se usa la copia de dashboard/datos_oro/, que si esta en el repositorio
+_GOLD = Path(__file__).resolve().parent.parent / "data" / "gold"
+_COPIA = Path(__file__).resolve().parent / "datos_oro"
+CARPETA_ORO = _GOLD if (_GOLD / "fact_mercado_mensual.parquet").exists() else _COPIA
 
 
 def cargar(tabla: str) -> pd.DataFrame:
